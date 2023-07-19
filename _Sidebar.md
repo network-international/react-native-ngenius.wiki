@@ -2,3 +2,4 @@
 * [Home](https://github.com/network-international/react-native-ngenius/wiki)
 * [Basic Usage](https://github.com/network-international/react-native-ngenius/wiki/Basic-Usage)
 * [Samsung Pay](https://github.com/network-international/react-native-ngenius/wiki/Samsung-Pay)
+* [Apple Pay](https://github.com/network-international/react-native-ngenius/wiki/Apple-Pay)
