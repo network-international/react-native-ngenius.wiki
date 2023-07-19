@@ -12,3 +12,12 @@ const makeCardPayment = async () => {
     }
 };
 ```
+
+## Configure SDK language
+``` javascript
+import { configureSDK } from '@network-international/react-native-ngenius';
+
+configureSDK({
+      shouldShowOrderAmount: true
+});
+```
