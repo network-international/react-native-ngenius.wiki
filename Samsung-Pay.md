@@ -106,3 +106,36 @@ const makeSamsungPayPayment = async () => {
 };
 
 ```
+
+## FAQ & Troubleshooting
+
+### **Q:** If the Samsung Pay app throws **ERROR_NOT_ALLOWED** (-6) / **ERROR_UNABLE_TO_VERIFY_CALLER** (-359), what needs to be checked on the partner app side?
+
+#### In test mode:
+
+1. Verify that "debug_mode" is set as "Y" in your Android Manifest.
+2. Verify that your "spay_debug_api_key" is valid in Android Manifest. Go to the Samsung Pay Developers
+portal, sign in, and open your service details to check/retrieve the correct debug API key.
+3. Verify that your "spay_debug_api_key" has not expired.
+4. Verify that the "serviceId" is correct; make sure it was generated for the test mode and not for release.
+5. Verify that the “serviceType” is correct; make sure it is same as the value assigned by the Samsung Pay Developers portal when you create the service.
+6. Verify that the device’s Samsung Account is registered (allowed) under TEST ACCOUNTS in the service details.
+
+#### For release:
+
+1. Verify that "debug_mode" is set as "N" in your Android Manifest.
+2. Verify that "spay_debug_api_key" is not defined in your Android Manifest (it must be an empty string or
+"").
+3. Verify that the "serviceId" is correct; make sure it was generated for release and not for the test mode.
+4. Verify that the “serviceType” is correct; make sure it is same as the value assigned by the Samsung Pay
+Developers portal when you create the service.
+5. Ask your Samsung Pay relationship manager (RM) to confirm that the status of your service is
+"Approved".
+
+### Q: I received an onSuccess() callback for a getAllCards() response but the card list is empty even though there already one or more installed cards in SamsungPay.
+
+The most common reason for returning an empty card list is a mismatch between the issuer name registered on the Samsung Pay Developers portal and the actual issuer name for the card.
+If you cannot confirm the actual issuer name of the card, just enroll the card with SamsungPay and see its detail information. Below is a sample screen shot of the test card, with the issuer name highlighted in yellow.
+
+### Q: Which Devices support Samsung Pay
+The initial devices launched with Samsung Pay are listed on the [supported devices](https://www.samsung.com/my/samsung-pay/supported-devices/) page.
