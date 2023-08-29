@@ -137,5 +137,11 @@ Developers portal when you create the service.
 The most common reason for returning an empty card list is a mismatch between the issuer name registered on the Samsung Pay Developers portal and the actual issuer name for the card.
 If you cannot confirm the actual issuer name of the card, just enroll the card with SamsungPay and see its detail information. Below is a sample screen shot of the test card, with the issuer name highlighted in yellow.
 
+### Q: Why does the app display the message "The current version of this app isn't supported"?
+
+To address this issue, it is necessary to upload the APK file of your app to the Samsung developer console by creating a new release version. Then, set one of the approved versions as the minimal version, which will establish the minimum required version for the app to function correctly.
+
+Additionally, ensure that the app uploaded to the Samsung console has the same signature as the version uploaded to the Play Store. Samsung Wallet app utilizes the app's signature to verify its authenticity in release mode.
+
 ### Q: Which Devices support Samsung Pay
 The initial devices launched with Samsung Pay are listed on the [supported devices](https://www.samsung.com/my/samsung-pay/supported-devices/) page.
