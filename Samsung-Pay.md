@@ -139,6 +139,8 @@ If you cannot confirm the actual issuer name of the card, just enroll the card w
 
 ### Q: Why does the app display the message "The current version of this app isn't supported"?
 
+<p align="center"> <img src="https://github.com/network-international/payment-sdk-android/blob/doc_assets/assets/samsung_pay_error_01.png" width="400" /> </p>
+
 To address this issue, it is necessary to upload the APK file of your app to the Samsung developer console by creating a new release version. Then, set one of the approved versions as the minimal version, which will establish the minimum required version for the app to function correctly.
 
 Additionally, ensure that the app uploaded to the Samsung console has the same signature as the version uploaded to the Play Store. Samsung Wallet app utilizes the app's signature to verify its authenticity in release mode.
