@@ -1,4 +1,4 @@
-### Prerequisite
+## Prerequisite
 
 Inside your `AndroidManifest.xml` file add the following meta-data:
 
@@ -12,7 +12,7 @@ Inside your `AndroidManifest.xml` file add the following meta-data:
 </application>
 ```
 
-### Google Pay example
+## Google Pay example
 
 ```javascript
 import {
@@ -29,18 +29,33 @@ const makeGooglePayPayment = async () => {
   try {
     const resp = await initiateGooglePay(order, {
       merchantName: '', // name of the merchant
-      gateway: '', // gateway name provided by Network International
+      gateway: '', // gateway name provided by Network International (e.g., "networkintl")
       gatewayMerchantId: '', // gateway merchant ID provided by Network International
       environment: 'TEST', // 'TEST' or 'PRODUCTION'
     });
-    console.log('Google Pay token:', resp.token);
+    
+    // resp.token contains the Google Pay token
+    // Send this token to your backend to process the payment
+    const paymentUrl = order._links['payment:google_pay']?.href || 
+                       order._embedded?.payment[0]?._links['payment:google_pay']?.href;
+    
+    if (paymentUrl) {
+      await fetch(paymentUrl, {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ token: resp.token })
+      });
+    }
   } catch (err) {
     console.log({ err });
   }
 };
 ```
 
-### Check if Google Pay is enabled
+## Check if Google Pay is enabled
 
 ```javascript
 import { isGooglePaySupported } from '@network-international/react-native-ngenius';
@@ -48,17 +63,17 @@ import { isGooglePaySupported } from '@network-international/react-native-ngeniu
 const isGooglePayEnabled = await isGooglePaySupported({ environment: 'TEST' });
 ```
 
-### Configuration Parameters
+## Configuration Parameters
 
 The Google Pay configuration requires the following parameters:
 
 - **merchantName** - The name of your merchant to be displayed in the Google Pay sheet
-- **gateway** - Gateway name provided by Network International (e.g., `"networkInternational"`)
+- **gateway** - Gateway name provided by Network International (e.g., `"networkintl"`)
 - **gatewayMerchantId** - Your gateway merchant ID provided by Network International
 - **environment** - Either `"TEST"` for testing or `"PRODUCTION"` for live transactions
 - **merchantId** (optional) - Your Google Pay merchant ID for production use
 
-### Testing Google Pay
+## Testing Google Pay
 
 For testing Google Pay integration:
 
@@ -67,7 +82,7 @@ For testing Google Pay integration:
 3. Ensure your device has Google Play Services installed
 4. The device must support NFC for physical cards
 
-### FAQ & Troubleshooting
+## FAQ & Troubleshooting
 
 **Q: Google Pay button doesn't appear**
 
@@ -89,3 +104,11 @@ Contact Network International support to obtain:
 - Your `gateway` name
 - Your `gatewayMerchantId`
 - Any additional configuration required for Google Pay integration
+
+**Q: What do I do with the token after receiving it?**
+
+After `initiateGooglePay` returns a token, you need to send it to your backend. Your backend should then:
+1. Get the Google Pay payment link from the order response (`order._links['payment:google_pay'].href`)
+2. Send a POST request to that endpoint with the token: `POST {paymentUrl} Body: { "token": "..." }`
+3. Use your access token in the Authorization header
+
