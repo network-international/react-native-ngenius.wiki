@@ -135,40 +135,71 @@ import {
   initiateGooglePay,
   isGooglePaySupported
 } from '@network-international/react-native-ngenius';
+import {
+  createToken,
+  createOrder,
+  getGooglePayConfig,
+  acceptGooglePay
+} from './your-api-helpers';
 
-// order is the order response received from NGenius create order API
-// googlePayConfig contains configuration provided by Network International
-
-const makeGooglePayPayment = async (order) => {
+const makeGooglePayPayment = async () => {
   try {
+    // 1. Create access token
+    const accessToken = await createToken();
+    
+    // 2. Fetch Google Pay configuration (optional, can be cached)
+    const googlePayConfig = await getGooglePayConfig(accessToken);
+    
+    // 3. Create order
+    const order = await createOrder(accessToken, amount);
+    
+    // 4. Verify Google Pay is supported for this order
+    const supportedWallets = order.paymentMethods?.wallet || [];
+    if (!supportedWallets.includes('GOOGLE_PAY')) {
+      throw new Error('Google Pay is not enabled for this outlet');
+    }
+    
+    // 5. Extract Google Pay accept URL from order response
+    let googlePayAcceptUrl = 
+      order._embedded?.payment?.[0]?._links?.['payment:google_pay']?.href ||
+      order._embedded?.payment?.[0]?._links?.googlePayLink?.href;
+    
+    // 6. If URL not in links, construct it manually
+    if (!googlePayAcceptUrl) {
+      const outletId = order.outletId || order._embedded?.payment?.[0]?.outletId;
+      const orderRef = order.reference;
+      const paymentRef = order._embedded?.payment?.[0]?.reference;
+      
+      if (outletId && orderRef && paymentRef) {
+        // Use appropriate base URL for your environment (dev/production)
+        const baseUrl = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
+        googlePayAcceptUrl = `${baseUrl}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+      } else {
+        throw new Error('Google Pay accept URL not found and cannot be constructed');
+      }
+    }
+    
+    // 7. Initiate Google Pay payment
     const resp = await initiateGooglePay(order, {
-      merchantName: 'Your Merchant Name', // name of the merchant
-      gateway: 'networkinternational', // gateway name from Network International
-      gatewayMerchantId: 'YOUR_GATEWAY_MERCHANT_ID', // gateway merchant ID
-      environment: 'TEST', // 'TEST' or 'PRODUCTION'
+      merchantName: googlePayConfig.merchantInfo?.name || 'Your Merchant Name',
+      gateway: googlePayConfig.gatewayName || 'networkintl',
+      gatewayMerchantId: googlePayConfig.merchantGatewayId || 'YOUR_GATEWAY_MERCHANT_ID',
+      environment: googlePayConfig.environment || 'TEST',
+      merchantId: googlePayConfig.merchantGatewayId || 'YOUR_GATEWAY_MERCHANT_ID',
+      merchantOrigin: googlePayConfig.merchantOrigin || 'https://your-merchant-origin.com',
     });
     
-    console.log('Google Pay result:', resp);
-    
-    // resp.token contains the Google Pay token
-    // Send this token to your backend to process the payment
-    
-    // Get the Google Pay payment link from the order response
-    const paymentUrl = order._links['payment:google_pay'].href ||
-                       order._embedded.payment[0]._links['payment:google_pay'].href;
-    
-    if (paymentUrl) {
-      // Make a POST request to complete the payment
-      await fetch(paymentUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': 'Bearer YOUR_ACCESS_TOKEN',
-          'Content-Type': 'application/vnd.ni-payment.v2+json'
-        },
-        body: JSON.stringify({ token: resp.token })
-      });
+    if (!resp.token) {
+      throw new Error('Google Pay token not received');
     }
+    
+    // 8. Accept Google Pay payment using the accept endpoint
+    const tokenString = typeof resp.token === 'string' ? resp.token : JSON.stringify(resp.token);
+    await acceptGooglePay(accessToken, googlePayAcceptUrl, tokenString);
+    
+    // Payment successful
   } catch (err) {
+    // Handle error
     console.error('Google Pay payment failed:', err);
   }
 };
@@ -181,10 +212,11 @@ The `googlePayConfig` object requires the following parameters:
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `merchantName` | string | Yes | The name of your merchant to be displayed in the Google Pay sheet |
-| `gateway` | string | Yes | Gateway name provided by Network International (e.g., `"networkinternational"`) |
+| `gateway` | string | Yes | Gateway name provided by Network International (e.g., `"networkintl"`) |
 | `gatewayMerchantId` | string | Yes | Your gateway merchant ID provided by Network International |
 | `environment` | string | Yes | Either `"TEST"` for testing or `"PRODUCTION"` for live transactions |
 | `merchantId` | string | No | Your Google Pay merchant ID for production use (optional) |
+| `merchantOrigin` | string | No | Your merchant origin URL (optional, used for web payments) |
 
 ---
 
@@ -202,13 +234,10 @@ The `googlePayConfig` object requires the following parameters:
    - Search for "Google Pay" or "Google Wallet"
    - Install the app
 
-3. **Add Test Card**:
-   - Open Google Pay/Wallet app
-   - Tap "Add card"
-   - Use test card: `4111 1111 1111 1111`
-   - Expiry: any future date (e.g., `12/25`)
-   - CVV: any 3 digits (e.g., `123`)
-   - ZIP: any (e.g., `12345`)
+3. **Test Cards**:
+   - Google Pay automatically provides test cards in TEST environment
+   - No need to manually add cards for testing
+   - Test cards will appear automatically when you initiate a payment
 
 4. **Test Payment**:
    - Open your app
@@ -241,6 +270,17 @@ For the best testing experience and to avoid emulator limitations:
 - The user has added at least one card to Google Pay
 - The `<meta-data>` tag is added to your `AndroidManifest.xml`
 
+### Q: Payment fails with "Google Pay is not enabled for this outlet"
+
+**This means**:
+- Google Pay is not configured for your outlet in the Network International backend
+- The order response doesn't include `GOOGLE_PAY` in `paymentMethods.wallet`
+- The order response doesn't include the `payment:google_pay` link
+
+**Solution**:
+- Contact Network International support to enable Google Pay for your outlet
+- Verify that Google Pay is properly configured in your outlet settings
+
 ### Q: Payment fails with "Configuration error"
 
 **Verify that**:
@@ -265,27 +305,34 @@ Contact Network International support to obtain:
 
 ### Q: What do I do with the token after receiving it?
 
-After `initiateGooglePay` returns a token, you need to send it to your backend. Your backend should then:
+After `initiateGooglePay` returns a token, you need to send it to the Google Pay accept endpoint:
 
-1. Get the Google Pay payment link from the order response:
-   ```
-   order._links['payment:google_pay'].href
-   ```
-   or
-   ```
-   order._embedded.payment[0]._links['payment:google_pay'].href
+1. Get the Google Pay accept URL from the order response:
+   ```javascript
+   const googlePayAcceptUrl = 
+     order._embedded?.payment?.[0]?._links?.['payment:google_pay']?.href ||
+     order._embedded?.payment?.[0]?._links?.googlePayLink?.href;
    ```
 
-2. Send a POST request to that endpoint with the token:
+2. If the URL is not in the order response, construct it manually:
+   ```javascript
+   // Use appropriate base URL for your environment (dev/production)
+   const baseUrl = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
+   const googlePayAcceptUrl = 
+     `${baseUrl}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+   ```
+
+3. Send a POST request to the accept endpoint with `?isWebPayment=true`:
    ```http
-   POST {paymentUrl}
+   POST {googlePayAcceptUrl}?isWebPayment=true
    Authorization: Bearer YOUR_ACCESS_TOKEN
    Content-Type: application/vnd.ni-payment.v2+json
+   Accept: application/vnd.ni-payment.v2+json
    
    Body: { "token": "..." }
    ```
 
-3. Use your access token in the Authorization header
+   The token should be a JSON string (as returned by `initiateGooglePay`).
 
 ### Q: Does Google Pay work on iOS?
 
@@ -296,7 +343,7 @@ After `initiateGooglePay` returns a token, you need to send it to your backend. 
 Yes, you can test on an emulator, but you'll need to:
 - Set up a Google account on the emulator
 - Install Google Pay/Google Wallet
-- Add a test card
+- Test cards will appear automatically in TEST environment
 
 However, **testing on a real device is strongly recommended** for the most accurate experience.
 
@@ -336,5 +383,5 @@ For issues related to:
 
 ---
 
-*Last updated: November 17, 2025*
+*Last updated: November 19, 2025*
 
