@@ -56,8 +56,10 @@ The Google Pay dependency is already included in the SDK. No additional installa
 
 **Included in SDK**:
 ```gradle
-implementation 'com.google.android.gms:play-services-wallet:19.1.0'
+implementation 'com.google.android.gms:play-services-wallet:19.4.0'
 ```
+
+**Note**: `com.google.android.gms:play-services-wallet` is the official Google Play Services library for Google Pay integration. The SDK uses version 19.4.0, which is compatible with the latest Google Pay features and bug fixes.
 
 ---
 
