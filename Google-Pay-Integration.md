@@ -44,6 +44,7 @@ You'll need the following from Network International:
 - **gatewayMerchantId**: Your gateway merchant ID
 - **merchantName**: Your merchant name to display in Google Pay sheet
 - **environment**: `'TEST'` for testing or `'PRODUCTION'` for live transactions
+- **API URLs**: Base URLs for your environment (dev/production)
 
 Contact Network International support to obtain these credentials.
 
@@ -142,6 +143,10 @@ import {
   acceptGooglePay
 } from './your-api-helpers';
 
+// Recommended: Store API URLs in configuration
+const PAYPAGE_API_URL = 'https://paypage-dev.platform.network.ae'; // or production URL
+const GATEWAY_API_BASE_URL = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
+
 const makeGooglePayPayment = async () => {
   try {
     // 1. Create access token
@@ -171,9 +176,13 @@ const makeGooglePayPayment = async () => {
       const paymentRef = order._embedded?.payment?.[0]?.reference;
       
       if (outletId && orderRef && paymentRef) {
-        // Use appropriate base URL for your environment (dev/production)
-        const baseUrl = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
-        googlePayAcceptUrl = `${baseUrl}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+        // Use PayPage API endpoint (recommended pattern)
+        // PayPage API uses: /api/outlets/.../google-pay/accept
+        googlePayAcceptUrl = `${PAYPAGE_API_URL}/api/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+        
+        // Alternative: Gateway API endpoint
+        // Gateway API uses: /transactions/outlets/.../google-pay/accept
+        // googlePayAcceptUrl = `${GATEWAY_API_BASE_URL}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
       } else {
         throw new Error('Google Pay accept URL not found and cannot be constructed');
       }
@@ -308,6 +317,7 @@ Contact Network International support to obtain:
 After `initiateGooglePay` returns a token, you need to send it to the Google Pay accept endpoint:
 
 1. Get the Google Pay accept URL from the order response:
+
    ```javascript
    const googlePayAcceptUrl = 
      order._embedded?.payment?.[0]?._links?.['payment:google_pay']?.href ||
@@ -315,14 +325,34 @@ After `initiateGooglePay` returns a token, you need to send it to the Google Pay
    ```
 
 2. If the URL is not in the order response, construct it manually:
+
    ```javascript
-   // Use appropriate base URL for your environment (dev/production)
-   const baseUrl = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
+   // Recommended: Use PayPage API endpoint
+   const PAYPAGE_API_URL = 'https://paypage-dev.platform.network.ae'; // or production URL
    const googlePayAcceptUrl = 
-     `${baseUrl}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+     `${PAYPAGE_API_URL}/api/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
+   
+   // Alternative: Gateway API endpoint
+   const GATEWAY_API_BASE_URL = 'https://api-gateway-dev.ngenius-payments.com'; // or production URL
+   const googlePayAcceptUrl = 
+     `${GATEWAY_API_BASE_URL}/transactions/outlets/${outletId}/orders/${orderRef}/payments/${paymentRef}/google-pay/accept`;
    ```
 
 3. Send a POST request to the accept endpoint with `?isWebPayment=true`:
+
+   **For PayPage API** (recommended):
+   ```http
+   POST {googlePayAcceptUrl}?isWebPayment=true
+   Access-Token: YOUR_ACCESS_TOKEN
+   Payment-Token: YOUR_ACCESS_TOKEN
+   X-Forwarded-For: 1.1.1.1
+   Content-Type: application/vnd.ni-payment.v2+json
+   Accept: application/vnd.ni-payment.v2+json
+   
+   Body: { "token": "..." }
+   ```
+
+   **For Gateway API**:
    ```http
    POST {googlePayAcceptUrl}?isWebPayment=true
    Authorization: Bearer YOUR_ACCESS_TOKEN
@@ -333,6 +363,8 @@ After `initiateGooglePay` returns a token, you need to send it to the Google Pay
    ```
 
    The token should be a JSON string (as returned by `initiateGooglePay`).
+
+   **Note**: The SDK automatically handles the correct headers based on the API endpoint URL.
 
 ### Q: Does Google Pay work on iOS?
 
@@ -351,6 +383,20 @@ However, **testing on a real device is strongly recommended** for the most accur
 
 - **TEST**: Use this during development and testing. Payments won't be processed.
 - **PRODUCTION**: Use this for live payments. Real transactions will be processed.
+
+### Q: What's the difference between PayPage API and Gateway API?
+
+- **PayPage API** (`paypage-dev.platform.network.ae` or `paypage.platform.network.ae`):
+  - Uses `/api/outlets/...` endpoint pattern
+  - Requires `Access-Token`, `Payment-Token`, and `X-Forwarded-For` headers
+  - Recommended for Google Pay integration
+
+- **Gateway API** (`api-gateway-dev.ngenius-payments.com` or `api-gateway.ngenius-payments.com`):
+  - Uses `/transactions/outlets/...` endpoint pattern
+  - Requires `Authorization: Bearer` header
+  - Alternative option for Google Pay integration
+
+The SDK automatically selects the correct headers based on the API endpoint URL.
 
 ---
 
@@ -383,5 +429,5 @@ For issues related to:
 
 ---
 
-*Last updated: November 19, 2025*
+*Last updated: November 20, 2025*
 
